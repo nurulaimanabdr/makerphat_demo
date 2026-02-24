@@ -1,0 +1,90 @@
+from gpiozero import LED, Button, Buzzer
+from time import sleep
+import os
+
+# Initialize LEDs with their corresponding GPIO pins [cite: 707-722]
+LEDs = [LED(17), LED(18), LED(27), LED(22), LED(25), LED(12), LED(13), LED(19)]
+
+# Initialize Inputs and Buzzer [cite: 723-729]
+SW1 = Button(21)
+SW2 = Button(16)
+SW3 = Button(20)
+BUZZER = Buzzer(26)
+
+# Mode constants [cite: 730-734]
+NONE = 0
+DECREASE = 1
+INCREASE = 2
+ALL_OFF = 9
+ALL_ON = 10
+
+def beep(times, sec):
+    """Helper to pulse the buzzer [cite: 735-739]"""
+    for _ in range(times):
+        BUZZER.on()
+        sleep(sec)
+        BUZZER.off()
+        sleep(sec)
+
+def set_leds(mode_val):
+    """Controls the LED array based on the selected mode or position [cite: 740-794]"""
+    if mode_val == ALL_OFF:
+        for l in LEDs: l.off()
+    elif mode_val == ALL_ON:
+        for l in LEDs: l.on()
+    else:
+        # Turn on specific LED by index (1-8), turn others off
+        for i, l in enumerate(LEDs, 1):
+            if i == mode_val:
+                l.on()
+            else:
+                l.off()
+
+# Startup Sequence [cite: 796-799]
+mode = NONE
+led_position = 0
+set_leds(ALL_ON)
+beep(1, 0.1)
+set_leds(ALL_OFF)
+
+try:
+    while True:
+        # SW1: Set mode to DECREASE (LEDs run Right to Left) [cite: 802, 855]
+        if SW1.is_pressed and mode != DECREASE:
+            beep(2, 0.07)
+            mode = DECREASE
+
+        # SW2 + SW3: Safe Shutdown [cite: 807, 816, 858]
+        elif SW2.is_pressed and SW3.is_pressed:
+            sleep(0.5)
+            # Visual/Audio feedback before shutdown
+            for _ in range(5): 
+                BUZZER.on()
+                set_leds(ALL_ON)
+                sleep(0.2)
+                BUZZER.off()
+                set_leds(ALL_OFF)
+                sleep(0.2)
+            os.system("sudo shutdown -h now")
+
+        # SW2: Set mode to INCREASE (LEDs run Left to Right) [cite: 817, 856]
+        elif SW2.is_pressed and mode != INCREASE:
+            beep(2, 0.07)
+            mode = INCREASE
+
+        # SW3: Stop/Reset mode [cite: 820, 857]
+        elif SW3.is_pressed and mode != NONE:
+            beep(1, 0.07)
+            mode = NONE
+
+        # Logic for LED movement [cite: 823-834]
+        if mode == INCREASE:
+            led_position = (led_position + 1) if led_position < 8 else 0
+        elif mode == DECREASE:
+            led_position = (led_position - 1) if led_position > 0 else 8
+
+        set_leds(led_position)
+        sleep(0.05)
+
+except KeyboardInterrupt:
+    set_leds(ALL_OFF) [cite: 838]
